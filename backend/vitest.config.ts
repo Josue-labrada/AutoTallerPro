@@ -1,3 +1,4 @@
+/** Configuracion de Vitest */
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 

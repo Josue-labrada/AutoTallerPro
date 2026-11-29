@@ -1,37 +1,91 @@
 import { expect, test } from '@playwright/test';
-import { randomPlate, today } from './helpers';
+import { randomPlate } from './helpers';
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('/vehiculos');
-});
+// CP-01 (US01): registro de vehiculos desde la pantalla.
+test.describe('CP-01: registro de vehiculos', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/vehiculos');
+    await expect(page.getByRole('heading', { name: 'Registro de vehículos' })).toBeVisible();
+  });
 
-test('CP-02: marca y modelo válidos se guardan y aparecen en el listado', async ({ page }) => {
-  const plate = randomPlate();
-  await page.getByLabel('Placa').fill(plate);
-  await page.getByLabel('Marca').fill('Mazda');
-  await page.getByLabel('Modelo').fill('CX-30');
-  await page.getByLabel('Año').fill('2021');
-  await page.getByLabel('Kilometraje').fill('45000');
-  await page.getByLabel('Fecha de recepción').fill(today());
-  await page.getByRole('button', { name: /Registrar|Guardar/ }).click();
+  async function fillVehicle(page: import('@playwright/test').Page, values: Record<string, string>) {
+    for (const [label, value] of Object.entries(values)) {
+      await page.getByLabel(label, { exact: true }).fill(value);
+    }
+  }
 
-  const row = page.getByRole('row', { name: new RegExp(plate) });
-  await expect(row).toBeVisible();
-  await expect(row).toContainText('Mazda');
-  await expect(row).toContainText('CX-30');
+  test('registra un vehiculo valido, aparece en el listado y persiste al recargar', async ({ page }) => {
+    const plate = randomPlate();
+    await fillVehicle(page, {
+      Placa: plate.toLowerCase(), // se normaliza a mayusculas
+      Marca: 'Nissan',
+      Modelo: 'Versa',
+      Año: '2022',
+      Kilometraje: '30500',
+      'Fecha de recepción': '2025-06-15',
+    });
+    await page.getByRole('button', { name: 'Registrar vehículo' }).click();
 
-  // Persistencia: tras recargar sigue en el listado.
-  await page.reload();
-  await expect(page.getByRole('row', { name: new RegExp(plate) })).toContainText('CX-30');
-});
+    const row = page.getByRole('row', { name: new RegExp(plate) });
+    await expect(row).toBeVisible();
+    await expect(row).toContainText('Nissan Versa');
 
-test('CP-02: marca y modelo vacíos se rechazan con mensaje', async ({ page }) => {
-  await page.getByLabel('Placa').fill(randomPlate());
-  await page.getByLabel('Año').fill('2021');
-  await page.getByLabel('Kilometraje').fill('45000');
-  await page.getByLabel('Fecha de recepción').fill(today());
-  await page.getByRole('button', { name: /Registrar|Guardar/ }).click();
+    await page.reload();
+    await expect(page.getByRole('row', { name: new RegExp(plate) })).toBeVisible();
+  });
 
-  await expect(page.getByText('La marca es obligatoria.')).toBeVisible();
-  await expect(page.getByText('El modelo es obligatorio.')).toBeVisible();
+  test('rechaza kilometraje negativo y no guarda el vehiculo', async ({ page }) => {
+    const plate = randomPlate();
+    await fillVehicle(page, {
+      Placa: plate,
+      Marca: 'Nissan',
+      Modelo: 'Versa',
+      Año: '2022',
+      Kilometraje: '-1',
+      'Fecha de recepción': '2025-06-15',
+    });
+    await page.getByRole('button', { name: 'Registrar vehículo' }).click();
+
+    await expect(page.getByText('El kilometraje debe ser un número entero entre 0 y 2,000,000.')).toBeVisible();
+    await expect(page.getByRole('row', { name: new RegExp(plate) })).toHaveCount(0);
+  });
+
+  test('rechaza placa invalida', async ({ page }) => {
+    await fillVehicle(page, {
+      Placa: '??',
+      Marca: 'Nissan',
+      Modelo: 'Versa',
+      Año: '2022',
+      Kilometraje: '1000',
+      'Fecha de recepción': '2025-06-15',
+    });
+    await page.getByRole('button', { name: 'Registrar vehículo' }).click();
+    await expect(page.getByText(/Ingresa una placa válida/)).toBeVisible();
+  });
+
+  test('con el formulario vacio indica que corregir en cada campo obligatorio', async ({ page }) => {
+    await page.getByRole('button', { name: 'Registrar vehículo' }).click();
+    await expect(page.getByText(/Ingresa una placa válida/)).toBeVisible();
+    await expect(page.getByText('La marca es obligatoria.')).toBeVisible();
+    await expect(page.getByText('El modelo es obligatorio.')).toBeVisible();
+  });
+
+  test('rechaza una placa repetida con un mensaje del servidor', async ({ page }) => {
+    const plate = randomPlate();
+    const values = {
+      Placa: plate,
+      Marca: 'Kia',
+      Modelo: 'Rio',
+      Año: '2020',
+      Kilometraje: '1000',
+      'Fecha de recepción': '2025-06-15',
+    };
+    await fillVehicle(page, values);
+    await page.getByRole('button', { name: 'Registrar vehículo' }).click();
+    await expect(page.getByRole('row', { name: new RegExp(plate) })).toBeVisible();
+
+    await fillVehicle(page, values);
+    await page.getByRole('button', { name: 'Registrar vehículo' }).click();
+    await expect(page.getByRole('alert')).toContainText('Ya existe un vehículo registrado con esa placa');
+  });
 });

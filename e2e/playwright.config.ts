@@ -1,16 +1,18 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Carga el .env de la raíz (ADMIN_EMAIL y ADMIN_PASSWORD) sin escribir credenciales en el código.
+// Las credenciales del administrador se leen del .env de la raiz (no se escriben en el codigo).
 try {
   process.loadEnvFile('../.env');
 } catch {
-  // Si no existe, las variables deben venir de la terminal.
+  // Si no existe el archivo, se usan las variables ya definidas en la terminal.
 }
 
 export default defineConfig({
   testDir: './tests',
-  fullyParallel: false,
+  globalSetup: './global-setup.ts',
+  // Un solo trabajador: las pruebas comparten la base de datos y el limite de 10 intentos por minuto.
   workers: 1,
+  fullyParallel: false,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://localhost:5173',
@@ -18,10 +20,9 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [
-    { name: 'setup', testMatch: /auth\.setup\.ts/ },
     {
       name: 'chromium',
-      dependencies: ['setup'],
+      // Sesion del administrador, iniciada una sola vez en global-setup.ts.
       use: { ...devices['Desktop Chrome'], storageState: '.auth/admin.json' },
     },
   ],
