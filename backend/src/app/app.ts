@@ -12,6 +12,9 @@ import { trackingRoutes } from '../modules/tracking/tracking.routes.js';
 import { vehicleRoutes } from '../modules/vehicles/vehicle.routes.js';
 import { workOrderRoutes } from '../modules/work-orders/work-order.routes.js';
 
+// CP-20: error a propósito para demostrar el quality gate. No integrar.
+const variableSinUsar = 1;
+
 export const app = express();
 
 app.disable('x-powered-by');
