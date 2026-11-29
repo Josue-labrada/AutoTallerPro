@@ -22,19 +22,19 @@ export function CostsPage() {
     listWorkOrders().then(setOrders).catch(() => setOrders([]));
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-
+  // Al cambiar de orden se limpia el estado aquí (en el evento) y no dentro del efecto,
+  // para no provocar renders en cascada.
+  function selectOrder(id: string) {
+    setOrderId(id);
     setItems([]);
     setIsClosed(false);
     setError('');
+    setCheckingClosure(id !== '');
+  }
 
-    if (orderId === '') {
-      setCheckingClosure(false);
-      return;
-    }
-
-    setCheckingClosure(true);
+  useEffect(() => {
+    if (orderId === '') return;
+    let cancelled = false;
 
     Promise.allSettled([
       listCostItems(orderId),
@@ -89,7 +89,7 @@ export function CostsPage() {
       <Card title="Orden de trabajo">
         <div className={styles.orderSelect}>
           <label htmlFor="cost-order">Orden</label>
-          <select id="cost-order" value={orderId} onChange={(e) => setOrderId(e.target.value)}>
+          <select id="cost-order" value={orderId} onChange={(e) => selectOrder(e.target.value)}>
             <option value="">Selecciona una orden…</option>
             {orders.map((order) => (
               <option key={order.id} value={order.id}>

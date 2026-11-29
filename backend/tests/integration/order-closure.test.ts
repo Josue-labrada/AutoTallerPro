@@ -1,4 +1,3 @@
-import { setSessionCookie } from '../../src/modules/auth/session.js';
 import { createUser, startSession } from '../../src/modules/auth/auth.service.js';
 import { app } from '../../src/app/app.js';
 import request from 'supertest';
