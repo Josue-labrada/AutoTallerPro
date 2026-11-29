@@ -99,8 +99,11 @@ jobs:
           --coverage.thresholds.statements=80
       - name: 5. Compilación
         run: npm run build
-      - name: 6. Dependencias (0 críticas o altas)
-        run: npm audit --audit-level=high
+      # Igual que en el frontend, pero con los avisos aceptados y justificados en audit-check.mjs.
+      - name: 6. Dependencias (0 críticas o altas sin aceptar)
+        run: |
+          npm audit --json > audit.json || true
+          node ../.github/scripts/audit-check.mjs audit.json
 
       - name: Guardar reporte de cobertura
         if: always()
