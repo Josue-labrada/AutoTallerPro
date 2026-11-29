@@ -43,8 +43,9 @@ export function OrdersPage() {
         let verificationFailed = false;
 
         results.forEach((result, index) => {
+          const order = loadedOrders[index];
           if (result.status === 'fulfilled') {
-            closedIds.add(loadedOrders[index]!.id);
+            if (order) closedIds.add(order.id);
           } else if (!(result.reason instanceof ApiError && result.reason.status === 404)) {
             verificationFailed = true;
           }
